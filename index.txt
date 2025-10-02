@@ -1,0 +1,2304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciamento de Pedidos V2</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #6c757d;
+            --success-color: #28a745;
+            --danger-color: #dc3545;
+            --warning-color: #ffc107;
+            --info-color: #17a2b8;
+            --light-bg: #f8f9fa;
+            --dark-bg: #343a40;
+            --text-color: #212529;
+            --border-color: #dee2e6;
+            --card-bg: #ffffff;
+            --shadow: 0 0.5rem 1rem rgba(0,0,0,.15);
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--light-bg);
+            color: var(--text-color);
+        }
+
+        /* --- AUTH CONTAINER --- */
+        #auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: var(--dark-bg);
+        }
+
+        .auth-card {
+            background-color: var(--card-bg);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .auth-card h2 {
+            margin-top: 0;
+            color: var(--primary-color);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .auth-card .form-group {
+            margin-bottom: 15px;
+        }
+
+        .auth-card label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .auth-card input[type="email"],
+        .auth-card input[type="password"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .auth-card button {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+            transition: background-color 0.3s;
+        }
+
+        .auth-card button:hover {
+            background-color: #0056b3;
+        }
+
+        .auth-card .toggle-link {
+            display: block;
+            text-align: center;
+            margin-top: 15px;
+            color: var(--primary-color);
+            cursor: pointer;
+        }
+
+        /* --- MAIN SYSTEM LAYOUT --- */
+        #main-system {
+            display: none;
+            min-height: 100vh;
+            background-color: var(--light-bg);
+        }
+
+        header {
+            background-color: var(--dark-bg);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-info button {
+            background-color: var(--danger-color);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .user-info button:hover {
+            background-color: #bd2130;
+        }
+
+        /* --- NAVIGATION --- */
+        #main-nav {
+            background-color: var(--card-bg);
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .nav-btn {
+            background-color: transparent;
+            border: none;
+            padding: 10px 15px;
+            cursor: pointer;
+            color: var(--text-color);
+            font-weight: bold;
+            transition: background-color 0.3s, color 0.3s;
+            border-bottom: 3px solid transparent;
+        }
+
+        .nav-btn.active {
+            background-color: var(--light-bg);
+            color: var(--primary-color);
+            border-bottom: 3px solid var(--primary-color);
+        }
+
+        .nav-btn:hover {
+            background-color: var(--light-bg);
+        }
+
+        /* --- CONTENT AREA --- */
+        #content {
+            padding: 20px;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .tab-content h2, .tab-content h3 {
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 5px;
+            margin-bottom: 20px;
+            color: var(--primary-color);
+        }
+
+        /* --- FORM STYLES (GRID) --- */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            margin-bottom: 30px;
+        }
+        
+        #form-pedido {
+            grid-template-columns: 1fr 1fr 1fr; /* Pedido usa 3 colunas */
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .form-group-inline {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-group label {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        
+        /* Estilos para o container de busca */
+        .search-container {
+            display: flex;
+            align-items: center;
+            position: relative;
+            margin-bottom: 20px;
+        }
+        
+        #servico-search, #cliente-search, #pedido-search, #financeiro-search {
+            padding: 10px 40px 10px 10px !important; /* Espaço para o ícone */
+            font-size: 16px;
+        }
+        
+        .search-icon {
+            position: absolute;
+            right: 10px;
+            color: var(--secondary-color);
+            font-size: 1.2rem;
+            pointer-events: none; /* Não interfere com o input */
+        }
+
+        /* --- BUTTONS --- */
+        button[type="submit"], .btn-action {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+
+        #btn-add-servico, #btn-add-cliente, #btn-save-pedido, .btn-action.add {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        #btn-add-servico:hover, #btn-add-cliente:hover, #btn-save-pedido:hover, .btn-action.add:hover {
+            background-color: #0056b3;
+        }
+
+        /* --- ITEM LIST (Serviços/Clientes) --- */
+        .item-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .item-card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .item-card h4 {
+            margin-top: 0;
+            color: var(--primary-color);
+        }
+
+        .item-card p {
+            margin: 5px 0;
+        }
+
+        .item-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .item-actions button {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            flex-grow: 1;
+        }
+
+        .item-actions .edit-btn {
+            background-color: var(--warning-color);
+            color: var(--text-color);
+        }
+        
+        .item-actions .delete-btn {
+            background-color: var(--danger-color);
+            color: white;
+        }
+
+        /* --- PEDIDO FORM SPECIFIC --- */
+        #servicos-adicionados {
+            grid-column: 1 / -1;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+
+        #servicos-adicionados li {
+            list-style: none;
+            padding: 5px 0;
+            border-bottom: 1px dashed var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .remover-servico-btn {
+            background-color: var(--danger-color);
+            color: white;
+            border: none;
+            padding: 5px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+
+        .pedido-resumo {
+            grid-column: 1 / -1;
+            padding: 15px;
+            background-color: var(--light-bg);
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            font-weight: bold;
+        }
+        
+        /* --- PEDIDO LIST --- */
+        .pedido-card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.08);
+            border: 1px solid var(--border-color);
+        }
+
+        .pedido-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+
+        .pedido-header h3 {
+            margin: 0;
+            color: var(--primary-color);
+            font-size: 1.2rem;
+        }
+
+        .pedido-servicos-list {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0;
+        }
+
+        .pedido-servicos-list li {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px dotted #ccc;
+            font-size: 0.95rem;
+        }
+        
+        .pedido-servicos-list li span {
+            font-weight: bold;
+        }
+
+        .pedido-valores {
+            padding: 10px 0;
+            border-top: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+            margin: 10px 0;
+            text-align: right;
+        }
+        
+        .preco-original {
+            text-decoration: line-through;
+            color: var(--secondary-color);
+            font-size: 0.9rem;
+            margin-right: 5px;
+        }
+
+        .desconto-valor {
+            color: var(--danger-color);
+            font-size: 0.9rem;
+            margin-right: 10px;
+        }
+
+        .preco-final {
+            color: var(--success-color);
+            font-size: 1.5rem;
+            margin: 0;
+            display: inline-block;
+        }
+
+        .pedido-status {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .status-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .status-group label {
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .status-select, .data-entrega-input {
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        .pedido-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        
+        .pedido-actions button {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        
+        .view-comprovante-btn {
+            background-color: var(--info-color);
+            color: white;
+        }
+        .edit-pedido-btn {
+            background-color: var(--warning-color);
+            color: var(--text-color);
+        }
+        .delete-btn {
+            background-color: var(--danger-color);
+            color: white;
+        }
+
+        /* --- RELATORIO/FINANCEIRO STYLES --- */
+        .relatorio-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            background-color: var(--card-bg);
+        }
+
+        .relatorio-table th, .relatorio-table td {
+            border: 1px solid var(--border-color);
+            padding: 12px;
+            text-align: left;
+        }
+
+        .relatorio-table th {
+            background-color: var(--primary-color);
+            color: white;
+            font-size: 0.9rem;
+        }
+
+        #resumo-pendencias-container {
+            margin-top: 30px;
+            padding: 20px;
+            border: 2px solid var(--warning-color);
+            border-radius: 8px;
+            background-color: #fffbe6;
+        }
+        
+        /* Financeiro Cards */
+        .financeiro-card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.08);
+            margin-bottom: 15px;
+            border-left: 5px solid;
+        }
+
+        .financeiro-card.status-pendente {
+            border-left-color: var(--danger-color);
+        }
+
+        .financeiro-card.status-parcial {
+            border-left-color: var(--warning-color);
+        }
+        
+        .financeiro-details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr) 1fr; /* 4 colunas */
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .financeiro-details p {
+            margin: 0;
+            font-size: 0.95rem;
+        }
+        
+        .saldo-pendente-display {
+            font-size: 1.1rem !important;
+            font-weight: bold;
+        }
+        
+        .status-label {
+            align-self: center;
+            text-align: center;
+            padding: 5px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+
+        .status-pendente .status-label {
+            background-color: var(--danger-color);
+            color: white;
+        }
+
+        .status-parcial .status-label {
+            background-color: var(--warning-color);
+            color: var(--text-color);
+        }
+        
+        .form-baixa-pagamento {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+            border-top: 1px dashed var(--border-color);
+            padding-top: 15px;
+        }
+        
+        .form-baixa-pagamento input {
+            padding: 8px;
+        }
+        
+        .form-baixa-pagamento .btn-baixa {
+            background-color: var(--success-color);
+            color: white;
+            padding: 8px 15px;
+        }
+
+
+        /* --- MODAL STYLES (Comprovante) --- */
+        .modal {
+            display: none; 
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            padding: 30px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        .close-btn {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .close-btn:hover,
+        .close-btn:focus {
+            color: #000;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        #comprovante-container {
+            padding: 10px;
+            margin-bottom: 20px;
+            border: 1px dashed var(--border-color);
+        }
+        
+        #comprovante-container h3 {
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 5px;
+            margin-top: 0;
+            color: var(--text-color);
+        }
+        
+        #comprovante-container p {
+            margin: 5px 0;
+            font-size: 1rem;
+        }
+        
+        #comprovante-container hr {
+            border-top: 1px dashed #ccc;
+            margin: 10px 0;
+        }
+        
+        #comprovante-container h4 {
+            color: var(--secondary-color);
+            margin-top: 15px;
+            margin-bottom: 5px;
+        }
+        
+        #comprovante-container ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        #comprovante-container ul li {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            font-size: 0.9rem;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        /* --- UTILITY STYLES --- */
+        .error-message {
+            background-color: var(--danger-color);
+            color: white;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        
+        .loading-text {
+            text-align: center;
+            padding: 20px;
+            color: var(--secondary-color);
+        }
+        
+        /* Responsividade básica */
+        @media (max-width: 768px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            #form-pedido {
+                grid-template-columns: 1fr;
+            }
+            .item-list {
+                grid-template-columns: 1fr;
+            }
+            .pedido-status {
+                flex-direction: column;
+                gap: 10px;
+            }
+            .financeiro-details {
+                grid-template-columns: 1fr 1fr;
+            }
+            .form-baixa-pagamento {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="comprovante-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" id="fechar-modal">&times;</span>
+            <div id="comprovante-container">
+                </div>
+            <div class="modal-actions">
+                <button id="export-comprovante-png" class="btn-action" style="background-color: var(--info-color); color: white;">Exportar PNG</button>
+                <button id="export-comprovante-pdf" class="btn-action" style="background-color: var(--danger-color); color: white;">Exportar PDF</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="auth-container">
+        <div class="auth-card">
+            <div id="auth-error" class="error-message"></div>
+            <h2 id="auth-title">Entrar</h2>
+            <form id="auth-form">
+                <div class="form-group">
+                    <label for="email">E-mail</label>
+                    <input type="email" id="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Senha</label>
+                    <input type="password" id="password" required>
+                </div>
+                <button type="submit" id="auth-button">Entrar</button>
+            </form>
+            <span class="toggle-link" id="toggle-auth">Não tem conta? Crie uma!</span>
+        </div>
+    </div>
+
+    <div id="main-system">
+        <header>
+            <h1>Sistema de Gerenciamento V2</h1>
+            <div class="user-info">
+                <span id="user-role-display"></span>
+                <button id="logout-btn">Sair</button>
+            </div>
+        </header>
+
+        <nav id="main-nav">
+            <button class="nav-btn active" data-tab="pedidos">Pedidos</button>
+            <button class="nav-btn" data-tab="servicos">Serviços</button>
+            <button class="nav-btn" data-tab="clientes">Clientes</button>
+            <button class="nav-btn" data-tab="relatorio">Relatório</button>
+            <button class="nav-btn" data-tab="financeiro">Financeiro</button> </nav>
+
+        <div id="content">
+            <div id="global-error" class="error-message"></div>
+
+            <div id="pedidos-tab" class="tab-content active">
+                <h2>Gerenciar Pedidos</h2>
+                <form id="form-pedido" class="form-grid">
+                    <input type="hidden" id="pedido-id-edit"> <div class="form-group">
+                        <label for="cliente-pedido">Cliente</label>
+                        <select id="cliente-pedido" required></select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="servico-selecionar">Adicionar Serviço</label>
+                        <select id="servico-selecionar" required></select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="quantidade-servico">Quantidade</label>
+                        <input type="number" id="quantidade-servico" value="1" min="1" required>
+                    </div>
+                    
+                    <button type="button" id="btn-add-servico-pedido" class="btn-action add">Adicionar à Lista</button>
+                    
+                    <ul id="servicos-adicionados">
+                        <p style="text-align: center; color: var(--secondary-color);">Nenhum serviço adicionado.</p>
+                    </ul>
+                    
+                    <div class="form-group">
+                        <label for="desconto-pedido">Desconto (R$)</label>
+                        <input type="number" id="desconto-pedido" value="0.00" step="0.01" min="0">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="data-entrega-pedido">Data de Entrega</label>
+                        <input type="date" id="data-entrega-pedido">
+                    </div>
+                    
+                    <div class="pedido-resumo">
+                        <p>Total Original: <span id="total-original-display">R$ 0,00</span></p>
+                        <p>Desconto: <span id="desconto-display">R$ 0,00</span></p>
+                        <h3>Total Final: <span id="total-final-display">R$ 0,00</span></h3>
+                    </div>
+                    
+                    <button type="submit" id="btn-save-pedido" style="grid-column: 1 / -1;">Criar Pedido</button>
+                </form>
+
+                <h3>Lista de Pedidos</h3>
+                <div class="form-group search-container">
+                    <input type="text" id="pedido-search" placeholder="Buscar por ID do Pedido ou Cliente...">
+                    <span class="search-icon">🔍</span>
+                </div>
+                
+                <div id="lista-pedidos" class="item-list">
+                    </div>
+            </div>
+
+            <div id="servicos-tab" class="tab-content">
+                <h2>Gerenciar Serviços</h2>
+                <form id="form-servico" class="form-grid">
+                    <input type="hidden" id="servico-id-edit"> <div class="form-group"><label for="nome-servico">Nome do Serviço</label><input type="text" id="nome-servico" required></div>
+                    <div class="form-group"><label for="valor-servico">Valor (R$)</label><input type="number" id="valor-servico" step="0.01" min="0" required></div>
+                    <div class="form-group" style="grid-column: 1 / -1;"><label for="descricao-servico">Descrição</label><textarea id="descricao-servico" rows="3"></textarea></div>
+                    <button type="submit" id="btn-add-servico" style="grid-column: 1 / -1;">Adicionar Serviço</button>
+                </form>
+                
+                <h3>Serviços Cadastrados</h3>
+                <div class="form-group search-container">
+                    <input type="text" id="servico-search" placeholder="Buscar serviço por nome...">
+                    <span class="search-icon">🔍</span>
+                </div>
+                
+                <div id="lista-servicos" class="item-list">
+                    </div>
+            </div>
+
+            <div id="clientes-tab" class="tab-content">
+                <h2>Gerenciar Clientes</h2>
+                <form id="form-cliente" class="form-grid">
+                    <input type="hidden" id="cliente-id-edit"> <div class="form-group"><label for="nome-cliente">Nome/Razão Social</label><input type="text" id="nome-cliente" required></div>
+                    <div class="form-group"><label for="email-cliente">E-mail</label><input type="email" id="email-cliente"></div>
+                    <div class="form-group"><label for="telefone-cliente">Telefone</label><input type="tel" id="telefone-cliente"></div>
+                    <div class="form-group"><label for="cnpj_cpf-cliente">CNPJ/CPF</label><input type="text" id="cnpj_cpf-cliente"></div>
+                    <div class="form-group" style="grid-column: 1 / -1;"><label for="endereco-cliente">Endereço</label><input type="text" id="endereco-cliente"></div>
+                    <button type="submit" id="btn-add-cliente" style="grid-column: 1 / -1;">Adicionar Cliente</button>
+                </form>
+
+                <h3>Clientes Cadastrados</h3>
+                <div class="form-group search-container">
+                    <input type="text" id="cliente-search" placeholder="Buscar cliente por nome, email ou telefone...">
+                    <span class="search-icon">🔍</span>
+                </div>
+                
+                <div id="lista-clientes" class="item-list">
+                    </div>
+            </div>
+
+            <div id="relatorio-tab" class="tab-content">
+                <h2>Relatório de Pedidos (Últimos 30 Dias)</h2>
+                <button id="exportar-relatorio-pdf" class="btn-action" style="background-color: var(--danger-color); color: white; margin-bottom: 20px;">Exportar Relatório (PDF)</button>
+                
+                <h3>Resumo de Pendências de Pagamento</h3>
+                <div id="resumo-pendencias-container">
+                    <div id="lista-resumo-pendencias">
+                        </div>
+                </div>
+
+                <h3>Tabela Detalhada de Pedidos</h3>
+                <div style="overflow-x: auto;">
+                    <table class="relatorio-table">
+                        <thead>
+                            <tr>
+                                <th>#ID</th>
+                                <th>Cliente</th>
+                                <th>Solicitação</th>
+                                <th>Entrega Prev.</th>
+                                <th>Valor Final</th>
+                                <th>Pagamento</th>
+                                <th>Entrega</th>
+                            </tr>
+                        </thead>
+                        <tbody id="corpo-tabela-relatorio">
+                            <tr><td colspan="7">Carregando relatório...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div id="financeiro-tab" class="tab-content">
+                <h2>Controle Financeiro de Pedidos</h2>
+                <div class="form-group search-container">
+                    <input type="text" id="financeiro-search" placeholder="Buscar por ID do Pedido ou Cliente...">
+                    <span class="search-icon">🔍</span>
+                </div>
+                <p style="margin-top: 10px;">Pedidos com Pagamento Pendente ou Parcial:</p>
+                <div id="lista-financeiro" class="item-list" style="grid-template-columns: 1fr;">
+                    </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // =======================================================================
+    // ⚠️ ATENÇÃO: SUBSTITUA COM AS CHAVES DO SEU NOVO PROJETO SUPABASE
+    // =======================================================================
+    const SUPABASE_URL = 'https://nxklltfqrtnzsounzvav.supabase.co'; 
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54a2xsdGZxcnRuenNvdW56dmF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk0Mjk2ODMsImV4cCI6MjA3NTAwNTY4M30.jwhWtXK5BTtt2cwlMCGkaeD9AZ9iWugZbsuvgO-Muw8';
+    // =======================================================================
+    
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Variáveis de Estado Global
+    let currentUserRole = null;
+    let currentUserCompanyId = null;
+    let servicosCache = [];
+    let clientesCache = [];
+    let pedidoEditando = null; // Guarda o pedido em modo de edição
+    
+    // Elementos do DOM
+    const authContainer = document.getElementById('auth-container');
+    const mainSystem = document.getElementById('main-system');
+    const authForm = document.getElementById('auth-form');
+    const authTitle = document.getElementById('auth-title');
+    const authButton = document.getElementById('auth-button');
+    const toggleAuthLink = document.getElementById('toggle-auth');
+    const authError = document.getElementById('auth-error');
+    const globalError = document.getElementById('global-error');
+    const mainNav = document.getElementById('main-nav');
+    const userRoleDisplay = document.getElementById('user-role-display');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    // Elementos das Abas
+    const formServico = document.getElementById('form-servico');
+    const listaServicos = document.getElementById('lista-servicos');
+    const servicoSearchInput = document.getElementById('servico-search');
+    const servicoIdEditInput = document.getElementById('servico-id-edit');
+    const btnAddServico = document.getElementById('btn-add-servico');
+    
+    const formCliente = document.getElementById('form-cliente');
+    const listaClientes = document.getElementById('lista-clientes');
+    const clienteSearchInput = document.getElementById('cliente-search');
+    const clienteIdEditInput = document.getElementById('cliente-id-edit');
+    const btnAddCliente = document.getElementById('btn-add-cliente');
+    
+    const formPedido = document.getElementById('form-pedido');
+    const listaPedidos = document.getElementById('lista-pedidos');
+    const pedidoSearchInput = document.getElementById('pedido-search');
+    const pedidoIdEditInput = document.getElementById('pedido-id-edit');
+    const btnSavePedido = document.getElementById('btn-save-pedido');
+    const servicosAdicionadosList = document.getElementById('servicos-adicionados');
+    
+    const corpoTabelaRelatorio = document.getElementById('corpo-tabela-relatorio');
+    const listaResumoPendencias = document.getElementById('lista-resumo-pendencias');
+    
+    const listaFinanceiro = document.getElementById('lista-financeiro');
+    const financeiroSearchInput = document.getElementById('financeiro-search');
+
+
+    // =======================================================================
+    // FUNÇÕES UTILITÁRIAS
+    // =======================================================================
+
+    // Helper para formatar moeda (R$)
+    function formatCurrency(value) {
+        return value ? parseFloat(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'R$ 0,00';
+    }
+
+    // Helper para formatar data
+    function formatDate(dateString) {
+        if (!dateString) return 'N/A';
+        const date = new Date(dateString);
+        return date.toLocaleDateString('pt-BR');
+    }
+
+    // Helper para exibir erro
+    function showAlertError(error, customMessage) {
+        console.error(customMessage, error);
+        globalError.textContent = `${customMessage} Detalhe: ${error.message || error.code || 'Erro desconhecido'}`;
+        globalError.style.display = 'block';
+        setTimeout(() => { globalError.style.display = 'none'; }, 10000);
+    }
+    
+    function showLoading(element) {
+        element.innerHTML = '<p class="loading-text">Carregando...</p>';
+    }
+    
+    // Função para resetar formulários (usada em Serviços e Clientes)
+    function resetForm(formElement, idInputElement, submitButtonElement, defaultText) {
+        formElement.reset();
+        idInputElement.value = '';
+        submitButtonElement.textContent = defaultText;
+        submitButtonElement.style.backgroundColor = ''; // Volta à cor padrão
+    }
+
+    // =======================================================================
+    // LÓGICA DE AUTENTICAÇÃO E PERFIS
+    // =======================================================================
+
+    let isSigningUp = false;
+
+    toggleAuthLink.addEventListener('click', () => {
+        isSigningUp = !isSigningUp;
+        authTitle.textContent = isSigningUp ? 'Criar Conta' : 'Entrar';
+        authButton.textContent = isSigningUp ? 'Registrar' : 'Entrar';
+        toggleAuthLink.textContent = isSigningUp ? 'Já tem conta? Entre aqui.' : 'Não tem conta? Crie uma!';
+    });
+
+    authForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        authError.style.display = 'none';
+        
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+
+        try {
+            if (isSigningUp) {
+                // Registrar (Cria usuário no auth.users)
+                const { data, error } = await supabaseClient.auth.signUp({ email, password });
+                if (error) throw error;
+                
+                // Redireciona para login
+                isSigningUp = false;
+                alert('Registro bem-sucedido! Verifique seu e-mail para confirmar e depois faça o login.');
+                document.getElementById('password').value = '';
+                toggleAuthLink.click();
+            } else {
+                // Login
+                const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+            }
+        } catch (error) {
+            authError.textContent = error.message;
+            authError.style.display = 'block';
+        }
+    });
+    
+    // Função para buscar o perfil do usuário
+    async function fetchUserProfile(userId) {
+        const { data, error } = await supabaseClient
+            .from('profiles')
+            .select('role, company_id')
+            .eq('id', userId)
+            .single();
+
+        if (error || !data) {
+            // Se o perfil não existe (primeiro login após signup), cria um com role 'user'
+            if (error && error.code === 'PGRST116') { // Não encontrado
+                const companyId = crypto.randomUUID(); // Cria um novo company_id para o novo usuário
+                const { error: insertError } = await supabaseClient
+                    .from('profiles')
+                    .insert([{ id: userId, role: 'user', company_id: companyId }]);
+
+                if (insertError) {
+                    console.error('Erro ao criar perfil:', insertError);
+                    return { role: 'user', company_id: companyId }; // Tenta usar o ID criado
+                }
+                return { role: 'user', company_id: companyId };
+            }
+            console.error('Erro ao carregar perfil:', error);
+            return { role: 'user', company_id: null };
+        }
+        return data;
+    }
+
+    // Listener de estado de autenticação
+    supabaseClient.auth.onAuthStateChange(async (event, session) => {
+        if (session) {
+            const user = session.user;
+            const profile = await fetchUserProfile(user.id);
+
+            currentUserRole = profile.role;
+            currentUserCompanyId = profile.company_id;
+
+            userRoleDisplay.textContent = `(${currentUserRole.toUpperCase()} - ${profile.company_id.substring(0, 4)}...)`;
+            authContainer.style.display = 'none';
+            mainSystem.style.display = 'block';
+            
+            // Inicia a renderização na aba de pedidos
+            handleNavClick({ target: document.querySelector('.nav-btn[data-tab="pedidos"]') }); 
+
+        } else {
+            currentUserRole = null;
+            currentUserCompanyId = null;
+            authContainer.style.display = 'flex';
+            mainSystem.style.display = 'none';
+        }
+    });
+
+    logoutBtn.addEventListener('click', async () => {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) showAlertError(error, 'Erro ao sair.');
+    });
+
+    // =======================================================================
+    // NAVEGAÇÃO ENTRE ABAS
+    // =======================================================================
+    function handleNavClick(e) {
+        const target = e.target;
+        if (!target.classList.contains('nav-btn')) return;
+
+        // Gerencia classes de navegação
+        document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+        target.classList.add('active');
+
+        // Gerencia exibição das abas
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        const tabName = target.dataset.tab;
+        document.getElementById(`${tabName}-tab`).classList.add('active');
+        
+        // Renderiza o conteúdo da aba selecionada
+        switch (tabName) {
+            case 'servicos':
+                renderServicos();
+                break;
+            case 'clientes':
+                renderClientes();
+                break;
+            case 'pedidos':
+                renderPedidos();
+                break;
+            case 'relatorio':
+                renderRelatorio();
+                break;
+            case 'financeiro': // NOVA ABA
+                renderFinanceiro();
+                break;
+        }
+    }
+
+    mainNav.addEventListener('click', handleNavClick);
+
+
+    // =======================================================================
+    // LÓGICA DA ABA SERVIÇOS
+    // =======================================================================
+    
+    function renderServicoCard(servico) {
+        return `
+            <div class="item-card" data-id="${servico.id}">
+                <h4>${servico.nome}</h4>
+                <p><strong>Valor:</strong> ${formatCurrency(servico.valor)}</p>
+                <p><strong>Descrição:</strong> ${servico.descricao || 'N/A'}</p>
+                <div class="item-actions">
+                    <button class="edit-btn" data-id="${servico.id}">Editar</button>
+                    <button class="delete-btn" data-id="${servico.id}">Excluir</button>
+                </div>
+            </div>
+        `;
+    }
+
+    async function renderServicos(searchTerm = '') {
+        showLoading(listaServicos);
+        
+        let query = supabaseClient.from('servicos').select('*').order('nome', { ascending: true });
+        
+        if (currentUserRole !== 'admin' && currentUserCompanyId) {
+            query = query.eq('company_id', currentUserCompanyId);
+        }
+        
+        const { data: servicos, error } = await query;
+        
+        if (error) {
+            showAlertError(error, 'Não foi possível carregar os serviços.');
+            return;
+        }
+
+        servicosCache = servicos; // Armazena em cache para a busca local e edição
+
+        // Filtra os serviços com base no termo de busca
+        const filteredServicos = servicos.filter(servico => 
+            servico.nome.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+
+        if (filteredServicos.length === 0) {
+            listaServicos.innerHTML = `<p>Nenhum serviço encontrado${searchTerm ? ' com o termo "' + searchTerm + '".' : '.'}</p>`;
+        } else {
+            listaServicos.innerHTML = filteredServicos.map(servico => renderServicoCard(servico)).join('');
+        }
+    }
+    
+    // Listener de Busca de Serviços
+    servicoSearchInput.addEventListener('input', (e) => {
+        renderServicos(e.target.value);
+    });
+
+    // Listener de Submissão do Formulário (Adicionar/Editar)
+    formServico.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const id = servicoIdEditInput.value;
+        const nome = document.getElementById('nome-servico').value;
+        const valor = parseFloat(document.getElementById('valor-servico').value);
+        const descricao = document.getElementById('descricao-servico').value;
+        
+        const dataToSave = { nome, valor, descricao, company_id: currentUserCompanyId };
+
+        if (id) {
+            // Lógica de EDIÇÃO
+            let query = supabaseClient.from('servicos').update(dataToSave).eq('id', id);
+            if (currentUserRole !== 'admin') {
+                query = query.eq('company_id', currentUserCompanyId);
+            }
+            const { error } = await query;
+            
+            if (error) {
+                showAlertError(error, 'Erro ao salvar alterações no serviço.');
+            } else {
+                alert('Serviço atualizado com sucesso!');
+                resetForm(formServico, servicoIdEditInput, btnAddServico, 'Adicionar Serviço');
+                await renderServicos();
+            }
+        } else {
+            // Lógica de ADIÇÃO
+            const { error } = await supabaseClient.from('servicos').insert([dataToSave]);
+            
+            if (error) {
+                showAlertError(error, 'Erro ao adicionar serviço.');
+            } else {
+                alert('Serviço adicionado com sucesso!');
+                formServico.reset();
+                await renderServicos();
+            }
+        }
+    });
+
+    // Listener de Ações (Editar e Excluir)
+    listaServicos.addEventListener('click', async (e) => {
+        const id = e.target.dataset.id;
+        if (!id) return;
+        
+        if (e.target.classList.contains('delete-btn') && confirm('Tem certeza que deseja excluir este serviço?')) {
+            let query = supabaseClient.from('servicos').delete().eq('id', id);
+            if (currentUserRole !== 'admin') {
+                query = query.eq('company_id', currentUserCompanyId);
+            }
+            const { error } = await query;
+            
+            if (error) {
+                showAlertError(error, 'Erro ao excluir serviço.');
+            } else {
+                // Atualização otimista: remove o card sem recarregar tudo
+                e.target.closest('.item-card').remove(); 
+                alert('Serviço excluído com sucesso!');
+                // Recarrega o cache
+                await renderServicos(servicoSearchInput.value); 
+            }
+        }
+        
+        if (e.target.classList.contains('edit-btn')) {
+            const servicoToEdit = servicosCache.find(s => s.id == id);
+            if (servicoToEdit) {
+                // Preenche o formulário
+                document.getElementById('nome-servico').value = servicoToEdit.nome;
+                document.getElementById('valor-servico').value = servicoToEdit.valor;
+                document.getElementById('descricao-servico').value = servicoToEdit.descricao;
+                servicoIdEditInput.value = servicoToEdit.id;
+                
+                // Muda o botão
+                btnAddServico.textContent = 'Salvar Alterações';
+                btnAddServico.style.backgroundColor = 'var(--warning-color)';
+            }
+        }
+    });
+
+
+    // =======================================================================
+    // LÓGICA DA ABA CLIENTES
+    // =======================================================================
+    
+    function renderClienteCard(cliente) {
+        return `
+            <div class="item-card" data-id="${cliente.id}">
+                <h4>${cliente.nome}</h4>
+                <p><strong>E-mail:</strong> ${cliente.email || 'N/A'}</p>
+                <p><strong>Tel:</strong> ${cliente.telefone || 'N/A'}</p>
+                <p><strong>Doc:</strong> ${cliente.cnpj_cpf || 'N/A'}</p>
+                <div class="item-actions">
+                    <button class="edit-btn" data-id="${cliente.id}">Editar</button>
+                    <button class="delete-btn" data-id="${cliente.id}">Excluir</button>
+                </div>
+            </div>
+        `;
+    }
+
+    async function renderClientes(searchTerm = '') {
+        showLoading(listaClientes);
+        
+        let query = supabaseClient.from('clientes').select('*').order('nome', { ascending: true });
+        
+        if (currentUserRole !== 'admin' && currentUserCompanyId) {
+            query = query.eq('company_id', currentUserCompanyId);
+        }
+        
+        const { data: clientes, error } = await query;
+        
+        if (error) {
+            showAlertError(error, 'Não foi possível carregar os clientes.');
+            return;
+        }
+
+        clientesCache = clientes; // Armazena em cache para a busca local e edição
+
+        // Filtra os clientes com base no termo de busca (Nome, Email ou Telefone)
+        const lowerSearchTerm = searchTerm.toLowerCase();
+        const filteredClientes = clientes.filter(cliente => 
+            cliente.nome.toLowerCase().includes(lowerSearchTerm) ||
+            (cliente.email && cliente.email.toLowerCase().includes(lowerSearchTerm)) ||
+            (cliente.telefone && cliente.telefone.includes(lowerSearchTerm))
+        );
+
+        if (filteredClientes.length === 0) {
+            listaClientes.innerHTML = `<p>Nenhum cliente encontrado${searchTerm ? ' com o termo "' + searchTerm + '".' : '.'}</p>`;
+        } else {
+            listaClientes.innerHTML = filteredClientes.map(cliente => renderClienteCard(cliente)).join('');
+        }
+    }
+    
+    // Listener de Busca de Clientes
+    clienteSearchInput.addEventListener('input', (e) => {
+        renderClientes(e.target.value);
+    });
+
+    // Listener de Submissão do Formulário (Adicionar/Editar)
+    formCliente.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const id = clienteIdEditInput.value;
+        const nome = document.getElementById('nome-cliente').value;
+        const email = document.getElementById('email-cliente').value;
+        const telefone = document.getElementById('telefone-cliente').value;
+        const endereco = document.getElementById('endereco-cliente').value;
+        const cnpj_cpf = document.getElementById('cnpj_cpf-cliente').value;
+        
+        const dataToSave = { nome, email, telefone, endereco, cnpj_cpf, company_id: currentUserCompanyId };
+
+        if (id) {
+            // Lógica de EDIÇÃO
+            let query = supabaseClient.from('clientes').update(dataToSave).eq('id', id);
+            if (currentUserRole !== 'admin') {
+                query = query.eq('company_id', currentUserCompanyId);
+            }
+            const { error } = await query;
+            
+            if (error) {
+                showAlertError(error, 'Erro ao salvar alterações no cliente.');
+            } else {
+                alert('Cliente atualizado com sucesso!');
+                resetForm(formCliente, clienteIdEditInput, btnAddCliente, 'Adicionar Cliente');
+                await renderClientes();
+                // Recarrega a lista de clientes no formulário de pedidos
+                renderClientesSelect();
+            }
+        } else {
+            // Lógica de ADIÇÃO
+            const { error } = await supabaseClient.from('clientes').insert([dataToSave]);
+            
+            if (error) {
+                showAlertError(error, 'Erro ao adicionar cliente.');
+            } else {
+                alert('Cliente adicionado com sucesso!');
+                formCliente.reset();
+                await renderClientes();
+                // Recarrega a lista de clientes no formulário de pedidos
+                renderClientesSelect();
+            }
+        }
+    });
+
+    // Listener de Ações (Editar e Excluir)
+    listaClientes.addEventListener('click', async (e) => {
+        const id = e.target.dataset.id;
+        if (!id) return;
+        
+        if (e.target.classList.contains('delete-btn') && confirm('Tem certeza que deseja excluir este cliente?')) {
+            let query = supabaseClient.from('clientes').delete().eq('id', id);
+            if (currentUserRole !== 'admin') {
+                query = query.eq('company_id', currentUserCompanyId);
+            }
+            const { error } = await query;
+            
+            if (error) {
+                showAlertError(error, 'Erro ao excluir cliente.');
+            } else {
+                e.target.closest('.item-card').remove(); 
+                alert('Cliente excluído com sucesso!');
+                await renderClientes(clienteSearchInput.value);
+                // Recarrega a lista de clientes no formulário de pedidos
+                renderClientesSelect();
+            }
+        }
+        
+        if (e.target.classList.contains('edit-btn')) {
+            const clienteToEdit = clientesCache.find(c => c.id == id);
+            if (clienteToEdit) {
+                // Preenche o formulário
+                document.getElementById('nome-cliente').value = clienteToEdit.nome;
+                document.getElementById('email-cliente').value = clienteToEdit.email;
+                document.getElementById('telefone-cliente').value = clienteToEdit.telefone;
+                document.getElementById('endereco-cliente').value = clienteToEdit.endereco;
+                document.getElementById('cnpj_cpf-cliente').value = clienteToEdit.cnpj_cpf;
+                clienteIdEditInput.value = clienteToEdit.id;
+                
+                // Muda o botão
+                btnAddCliente.textContent = 'Salvar Alterações';
+                btnAddCliente.style.backgroundColor = 'var(--warning-color)';
+            }
+        }
+    });
+
+    // =======================================================================
+    // LÓGICA DA ABA PEDIDOS (CRIAÇÃO/EDIÇÃO)
+    // =======================================================================
+
+    // Variáveis do Form de Pedidos
+    const servicoSelecionar = document.getElementById('servico-selecionar');
+    const quantidadeServico = document.getElementById('quantidade-servico');
+    const btnAddServicoPedido = document.getElementById('btn-add-servico-pedido');
+    const totalOriginalDisplay = document.getElementById('total-original-display');
+    const descontoDisplay = document.getElementById('desconto-display');
+    const totalFinalDisplay = document.getElementById('total-final-display');
+    const descontoPedidoInput = document.getElementById('desconto-pedido');
+
+    // Estado local para a criação/edição de pedido
+    let servicosPedido = [];
+
+    async function renderClientesSelect() {
+        const clientePedidoSelect = document.getElementById('cliente-pedido');
+        clientePedidoSelect.innerHTML = '';
+        
+        let query = supabaseClient.from('clientes').select('id, nome').order('nome', { ascending: true });
+        if (currentUserRole !== 'admin' && currentUserCompanyId) {
+            query = query.eq('company_id', currentUserCompanyId);
+        }
+        
+        const { data: clientes, error } = await query;
+        if (error) {
+            showAlertError(error, 'Erro ao carregar lista de clientes.');
+            return;
+        }
+
+        clientePedidoSelect.innerHTML = '<option value="">-- Selecione um Cliente --</option>';
+        clientes.forEach(cliente => {
+            const option = document.createElement('option');
+            option.value = cliente.id;
+            option.textContent = cliente.nome;
+            clientePedidoSelect.appendChild(option);
+        });
+    }
+
+    async function renderServicosSelect() {
+        servicoSelecionar.innerHTML = '';
+        
+        let query = supabaseClient.from('servicos').select('id, nome, valor').order('nome', { ascending: true });
+        if (currentUserRole !== 'admin' && currentUserCompanyId) {
+            query = query.eq('company_id', currentUserCompanyId);
+        }
+        
+        const { data: servicos, error } = await query;
+        if (error) {
+            showAlertError(error, 'Erro ao carregar lista de serviços.');
+            return;
+        }
+
+        servicosCache = servicos;
+        servicoSelecionar.innerHTML = '<option value="">-- Selecione um Serviço --</option>';
+        servicos.forEach(servico => {
+            const option = document.createElement('option');
+            option.value = servico.id;
+            option.textContent = `${servico.nome} (${formatCurrency(servico.valor)})`;
+            option.dataset.valor = servico.valor;
+            servicoSelecionar.appendChild(option);
+        });
+    }
+
+    function calculateTotals() {
+        const totalOriginal = servicosPedido.reduce((sum, s) => sum + (s.valor * s.quantidade), 0);
+        const desconto = parseFloat(descontoPedidoInput.value) || 0;
+        const totalFinal = Math.max(0, totalOriginal - desconto); // Garante que o total final não é negativo
+
+        totalOriginalDisplay.textContent = formatCurrency(totalOriginal);
+        descontoDisplay.textContent = formatCurrency(desconto);
+        totalFinalDisplay.textContent = formatCurrency(totalFinal);
+        
+        // Atualiza o desconto máximo para o input
+        descontoPedidoInput.max = totalOriginal.toFixed(2);
+
+        return { totalOriginal, totalFinal, desconto };
+    }
+
+    function renderServicosAdicionados() {
+        if (servicosPedido.length === 0) {
+            servicosAdicionadosList.innerHTML = '<p style="text-align: center; color: var(--secondary-color);">Nenhum serviço adicionado.</p>';
+            return;
+        }
+
+        servicosAdicionadosList.innerHTML = servicosPedido.map((s, index) => `
+            <li>
+                <span>${s.quantidade}x ${s.nome}</span>
+                <span>${formatCurrency(s.valor)} cada</span>
+                <span>${formatCurrency(s.valor * s.quantidade)}</span>
+                <button type="button" class="remover-servico-btn" data-index="${index}">Remover</button>
+            </li>
+        `).join('');
+
+        // Adiciona listener para remover serviços
+        servicosAdicionadosList.querySelectorAll('.remover-servico-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const index = parseInt(e.target.dataset.index);
+                servicosPedido.splice(index, 1);
+                renderServicosAdicionados();
+                calculateTotals();
+            });
+        });
+        
+        calculateTotals();
+    }
+
+    btnAddServicoPedido.addEventListener('click', () => {
+        const servicoId = servicoSelecionar.value;
+        const quantidade = parseInt(quantidadeServico.value);
+        
+        if (!servicoId || quantidade <= 0) {
+            alert('Selecione um serviço e uma quantidade válida.');
+            return;
+        }
+
+        const servicoOption = servicoSelecionar.options[servicoSelecionar.selectedIndex];
+        const nome = servicoOption.textContent.split(' (R$')[0];
+        const valor = parseFloat(servicoOption.dataset.valor);
+
+        // Verifica se o serviço já existe e atualiza a quantidade (para evitar duplicatas)
+        const existingService = servicosPedido.find(s => s.id === servicoId);
+        if (existingService) {
+            existingService.quantidade += quantidade;
+        } else {
+            servicosPedido.push({ id: servicoId, nome, valor, quantidade });
+        }
+        
+        renderServicosAdicionados();
+        servicoSelecionar.value = ''; // Reseta seleção de serviço
+        quantidadeServico.value = 1; // Reseta quantidade
+    });
+    
+    // Listener para o desconto
+    descontoPedidoInput.addEventListener('input', calculateTotals);
+    
+    // Função para resetar o formulário de pedido e o estado local
+    function resetFormPedido() {
+        formPedido.reset();
+        servicosPedido = [];
+        pedidoIdEditInput.value = '';
+        btnSavePedido.textContent = 'Criar Pedido';
+        btnSavePedido.style.backgroundColor = 'var(--primary-color)';
+        document.getElementById('desconto-pedido').value = '0.00';
+        document.getElementById('data-entrega-pedido').value = '';
+        renderServicosAdicionados();
+        calculateTotals();
+    }
+
+    // Submissão do Formulário de Pedido (Criação/Edição)
+    formPedido.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        if (servicosPedido.length === 0) {
+            alert('Adicione pelo menos um serviço ao pedido.');
+            return;
+        }
+
+        const clienteId = document.getElementById('cliente-pedido').value;
+        const dataEntrega = document.getElementById('data-entrega-pedido').value;
+        const { totalOriginal, totalFinal, desconto } = calculateTotals();
+        
+        if (!clienteId) {
+            alert('Selecione um cliente.');
+            return;
+        }
+        
+        const dataEntregaUTC = dataEntrega ? new Date(dataEntrega + 'T12:00:00Z').toISOString() : null;
+
+        // Dados do Pedido
+        const dataToSave = {
+            cliente_id: clienteId,
+            data_solicitacao: new Date().toISOString(),
+            data_entrega: dataEntregaUTC,
+            servicos: servicosPedido, // Salva o array JSON
+            total_original: totalOriginal,
+            desconto: desconto,
+            total_final: totalFinal,
+            status_pagamento: totalFinal > 0 ? 'Pendente' : 'Pago', // Auto-pago se total for zero
+            status_entrega: 'Pendente',
+            company_id: currentUserCompanyId
+        };
+        
+        const id = pedidoIdEditInput.value;
+
+        if (id) {
+            // Lógica de EDIÇÃO
+            let query = supabaseClient.from('pedidos').update(dataToSave).eq('id', id);
+            if (currentUserRole !== 'admin') {
+                query = query.eq('company_id', currentUserCompanyId);
+            }
+            const { error } = await query;
+            
+            if (error) {
+                showAlertError(error, 'Erro ao salvar alterações no pedido.');
+            } else {
+                alert('Pedido atualizado com sucesso!');
+                resetFormPedido();
+                await renderPedidos();
+            }
+        } else {
+            // Lógica de CRIAÇÃO
+            const { error } = await supabaseClient.from('pedidos').insert([dataToSave]);
+            
+            if (error) {
+                showAlertError(error, 'Erro ao criar pedido.');
+            } else {
+                alert('Pedido criado com sucesso!');
+                resetFormPedido();
+                await renderPedidos();
+            }
+        }
+    });
+
+    // =======================================================================
+    // LÓGICA DA ABA PEDIDOS (LISTAGEM/STATUS)
+    // =======================================================================
+    
+    function renderPedidoCard(pedido) {
+        const clienteNome = pedido.clientes ? pedido.clientes.nome : 'Cliente Removido';
+         let valorHtml = `<h3 class="preco-final">${formatCurrency(pedido.total_final)}</h3>`;
+         if (pedido.desconto > 0) {
+             valorHtml = `<span class="preco-original">${formatCurrency(pedido.total_original)}</span> <span class="desconto-valor">(- ${formatCurrency(pedido.desconto)})</span> ${valorHtml}`;
+         }
+         
+         // Define a data de entrega no formato YYYY-MM-DD para o input
+         const dataEntregaInput = pedido.data_entrega ? pedido.data_entrega.split('T')[0] : '';
+         
+         return `
+             <div class="pedido-card">
+                 <div class="pedido-header">
+                     <h3>Pedido #${pedido.id.substring(0, 8)}</h3>
+                     <span>${formatDate(pedido.data_solicitacao)}</span>
+                 </div>
+                 <p><strong>Cliente:</strong> ${clienteNome}</p>
+                 <ul class="pedido-servicos-list">
+                     ${pedido.servicos.map(s => `<li>${s.quantidade}x ${s.nome} <span>${formatCurrency(s.valor * s.quantidade)}</span></li>`).join('')}
+                 </ul>
+                 <div class="pedido-valores">${valorHtml}</div>
+                 <div class="pedido-status">
+                     <div class="status-group">
+                         <label>Pagamento:</label>
+                         <select class="status-select" data-id="${pedido.id}" data-type="pagamento">
+                             <option value="Pendente" ${pedido.status_pagamento && pedido.status_pagamento.toLowerCase() === 'pendente' ? 'selected' : ''}>Pendente</option>
+                             <option value="Pago" ${pedido.status_pagamento && pedido.status_pagamento.toLowerCase() === 'pago' ? 'selected' : ''}>Pago</option>
+                             <option value="Parcial" ${pedido.status_pagamento && pedido.status_pagamento.toLowerCase() === 'parcial' ? 'selected' : ''}>Parcial</option>
+                         </select>
+                     </div>
+                     <div class="status-group">
+                         <label>Entrega:</label>
+                         <select class="status-select" data-id="${pedido.id}" data-type="entrega">
+                             <option value="Pendente" ${pedido.status_entrega && pedido.status_entrega.toLowerCase() === 'pendente' ? 'selected' : ''}>Pendente</option>
+                             <option value="Entregue" ${pedido.status_entrega && pedido.status_entrega.toLowerCase() === 'entregue' ? 'selected' : ''}>Entregue</option>
+                         </select>
+                     </div>
+                     <div class="status-group">
+                         <label>Data Entrega:</label>
+                         <input type="date" class="data-entrega-input" data-id="${pedido.id}" value="${dataEntregaInput}">
+                     </div>
+                 </div>
+                 <div class="pedido-actions">
+                     <button class="view-comprovante-btn" data-id="${pedido.id}">Ver Comprovante</button>
+                     <button class="edit-pedido-btn" data-id="${pedido.id}">Editar Pedido</button>
+                     <button class="delete-btn" data-id="${pedido.id}">Excluir Pedido</button>
+                 </div>
+             </div>
+         `;
+    }
+
+    async function renderPedidos(searchTerm = '') {
+        showLoading(listaPedidos);
+        
+        let query = supabaseClient
+            .from('pedidos')
+            .select('*, clientes(nome)')
+            .order('data_solicitacao', { ascending: false }); // Ordena do mais recente para o mais antigo
+
+        if (currentUserRole !== 'admin' && currentUserCompanyId) {
+            query = query.eq('company_id', currentUserCompanyId);
+        }
+
+        const { data: pedidos, error } = await query;
+        if (error) {
+            showAlertError(error, 'Não foi possível carregar os pedidos.');
+            return;
+        }
+        
+        // Filtra os pedidos (ID do pedido ou Nome do Cliente)
+        const lowerSearchTerm = searchTerm.toLowerCase();
+        const filteredPedidos = pedidos.filter(pedido => 
+            pedido.id.toLowerCase().includes(lowerSearchTerm) ||
+            (pedido.clientes && pedido.clientes.nome.toLowerCase().includes(lowerSearchTerm))
+        );
+
+        if (filteredPedidos.length === 0) {
+            listaPedidos.innerHTML = `<p>Nenhum pedido encontrado${searchTerm ? ' com o termo "' + searchTerm + '".' : '.'}</p>`;
+        } else {
+            listaPedidos.innerHTML = filteredPedidos.map(renderPedidoCard).join('');
+        }
+        
+        // Garante que os selects de clientes e serviços estão carregados para o formulário
+        await renderClientesSelect();
+        await renderServicosSelect();
+    }
+    
+    // Listener de Busca de Pedidos
+    pedidoSearchInput.addEventListener('input', (e) => {
+        renderPedidos(e.target.value);
+    });
+
+    // Listener de Mudança de Status e Data
+    listaPedidos.addEventListener('change', async (e) => {
+        if (e.target.classList.contains('status-select')) {
+            const id = e.target.dataset.id;
+            const type = e.target.dataset.type;
+            const value = e.target.value;
+            let updateData = {};
+            if (type === 'pagamento') updateData = { status_pagamento: value };
+            else if (type === 'entrega') updateData = { status_entrega: value };
+
+            let query = supabaseClient.from('pedidos').update(updateData).eq('id', id);
+            if (currentUserRole !== 'admin') {
+                query = query.eq('company_id', currentUserCompanyId);
+            }
+
+            const { error } = await query;
+            if (error) showAlertError(error, `Erro ao atualizar status de ${type}.`);
+            else renderPedidos(pedidoSearchInput.value); 
+        } else if (e.target.classList.contains('data-entrega-input')) {
+            const id = e.target.dataset.id;
+            const value = e.target.value; 
+            const dateUTC = value ? new Date(value + 'T00:00:00Z').toISOString() : null;
+
+            let query = supabaseClient.from('pedidos').update({ data_entrega: dateUTC }).eq('id', id);
+            if (currentUserRole !== 'admin') {
+                query = query.eq('company_id', currentUserCompanyId);
+            }
+
+            const { error } = await query;
+            if (error) showAlertError(error, 'Erro ao atualizar data de entrega.');
+            else renderPedidos(pedidoSearchInput.value);
+        }
+    });
+
+    // Listener de Ações (Excluir, Ver Comprovante, Editar)
+    listaPedidos.addEventListener('click', async (e) => {
+        const id = e.target.dataset.id;
+        if (!id) return;
+
+        if (e.target.classList.contains('delete-btn') && confirm('Tem certeza que deseja excluir este pedido? Isso removerá todos os pagamentos relacionados!')) {
+            let query = supabaseClient.from('pedidos').delete().eq('id', id);
+            if (currentUserRole !== 'admin') {
+                query = query.eq('company_id', currentUserCompanyId);
+            }
+            const { error } = await query;
+            if (error) showAlertError(error, 'Erro ao excluir pedido.');
+            else await renderPedidos(pedidoSearchInput.value);
+        }
+        
+        if (e.target.classList.contains('view-comprovante-btn')) {
+            await renderComprovanteModal(id);
+        }
+        
+        if (e.target.classList.contains('edit-pedido-btn')) {
+            await loadPedidoToForm(id);
+        }
+    });
+    
+    // Função para carregar dados do pedido no formulário para edição
+    async function loadPedidoToForm(pedidoId) {
+        const { data: pedido, error } = await supabaseClient
+            .from('pedidos')
+            .select('*')
+            .eq('id', pedidoId)
+            .single();
+
+        if (error || !pedido) {
+            showAlertError(error, 'Não foi possível carregar o pedido para edição.');
+            return;
+        }
+        
+        // 1. Preencher campos básicos
+        document.getElementById('cliente-pedido').value = pedido.cliente_id;
+        document.getElementById('desconto-pedido').value = pedido.desconto.toFixed(2);
+        document.getElementById('data-entrega-pedido').value = pedido.data_entrega ? pedido.data_entrega.split('T')[0] : '';
+        pedidoIdEditInput.value = pedido.id;
+
+        // 2. Carregar serviços (JSON)
+        servicosPedido = pedido.servicos;
+        renderServicosAdicionados(); // Renderiza a lista de serviços do pedido
+        
+        // 3. Atualizar botão de submit
+        btnSavePedido.textContent = 'Salvar Alterações do Pedido';
+        btnSavePedido.style.backgroundColor = 'var(--warning-color)';
+        
+        // 4. Calcula totais (já é chamado em renderServicosAdicionados)
+        // 5. Rola para o topo do formulário
+        formPedido.scrollIntoView({ behavior: 'smooth' });
+    }
+
+
+    // =======================================================================
+    // LÓGICA DO RELATÓRIO
+    // =======================================================================
+    
+    async function renderRelatorio() {
+        showLoading(corpoTabelaRelatorio);
+        showLoading(listaResumoPendencias);
+
+        const trintaDiasAtras = new Date();
+        trintaDiasAtras.setDate(trintaDiasAtras.getDate() - 30);
+        const dataMinima = trintaDiasAtras.toISOString();
+
+        let query = supabaseClient
+            .from('pedidos')
+            .select('*, clientes(nome)')
+            .gte('data_solicitacao', dataMinima)
+            .order('data_solicitacao', { ascending: false });
+
+        if (currentUserRole !== 'admin' && currentUserCompanyId) {
+            query = query.eq('company_id', currentUserCompanyId);
+        }
+
+        const { data: pedidos, error } = await query;
+        if (error) {
+            showAlertError(error, 'Não foi possível carregar o relatório.');
+            corpoTabelaRelatorio.innerHTML = '<tr><td colspan="7">Erro ao carregar o relatório.</td></tr>';
+            listaResumoPendencias.innerHTML = '';
+            return;
+        }
+        
+        // 1. Renderização da Tabela Detalhada
+        if (pedidos.length === 0) {
+            corpoTabelaRelatorio.innerHTML = '<tr><td colspan="7">Nenhum pedido encontrado nos últimos 30 dias.</td></tr>';
+        } else {
+            corpoTabelaRelatorio.innerHTML = pedidos.map(pedido => `
+                <tr>
+                    <td>#${pedido.id.substring(0, 8)}</td>
+                    <td>${pedido.clientes ? pedido.clientes.nome : 'Cliente Removido'}</td>
+                    <td>${formatDate(pedido.data_solicitacao)}</td>
+                    <td>${formatDate(pedido.data_entrega)}</td>
+                    <td>${formatCurrency(pedido.total_final)}</td>
+                    <td>${pedido.status_pagamento}</td>
+                    <td>${pedido.status_entrega}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 2. Resumo de Pendências (requer buscar pagamentos)
+        const pedidoIdsPendentes = pedidos.filter(p => p.status_pagamento.toLowerCase() !== 'pago').map(p => p.id);
+        
+        let pagamentos = [];
+        if (pedidoIdsPendentes.length > 0) {
+            const { data: pagamentosData, error: errorPagamentos } = await supabaseClient
+                .from('pagamentos_pedido')
+                .select('pedido_id, valor_pago')
+                .in('pedido_id', pedidoIdsPendentes);
+                
+            if (errorPagamentos) {
+                console.error('Erro ao buscar pagamentos para resumo:', errorPagamentos);
+            } else {
+                pagamentos = pagamentosData;
+            }
+        }
+        
+        const pagamentosPorPedido = pagamentos.reduce((acc, p) => {
+            acc[p.pedido_id] = (acc[p.pedido_id] || 0) + p.valor_pago;
+            return acc;
+        }, {});
+        
+        const resumoPendencias = {};
+
+        pedidos.forEach(pedido => {
+            if (pedido.status_pagamento.toLowerCase() === 'pendente' || pedido.status_pagamento.toLowerCase() === 'parcial') {
+                const totalPago = pagamentosPorPedido[pedido.id] || 0;
+                const saldoPendente = pedido.total_final - totalPago;
+                
+                if (saldoPendente > 0.01) {
+                    const clienteNome = pedido.clientes ? pedido.clientes.nome : 'Cliente Removido';
+                    if (!resumoPendencias[clienteNome]) {
+                        resumoPendencias[clienteNome] = { nome: clienteNome, totalPendente: 0, pedidos: [] };
+                    }
+                    resumoPendencias[clienteNome].totalPendente += saldoPendente;
+                    resumoPendencias[clienteNome].pedidos.push({
+                        id: pedido.id,
+                        data_solicitacao: pedido.data_solicitacao,
+                        valorPendente: saldoPendente,
+                        total_final: pedido.total_final,
+                        totalPago: totalPago
+                    });
+                }
+            }
+        });
+
+        const clientesComPendencia = Object.values(resumoPendencias).sort((a, b) => {
+            const nomeA = a.nome.toLowerCase(); 
+            const nomeB = b.nome.toLowerCase();
+            if (nomeA < nomeB) return -1;
+            if (nomeA > nomeB) return 1;
+            return 0;
+        });
+
+        if (clientesComPendencia.length === 0) {
+            listaResumoPendencias.innerHTML = '<p>Nenhum valor pendente nos pedidos dos últimos 30 dias.</p>';
+        } else {
+            listaResumoPendencias.innerHTML = clientesComPendencia.map(cliente => `
+                <div style="margin-bottom: 15px; padding: 10px; border: 1px solid #eee; border-radius: 5px; background-color: #f9f9f9;">
+                    <strong>${cliente.nome}:</strong> ${formatCurrency(cliente.totalPendente)} em ${cliente.pedidos.length} pedido(s) pendente(s).
+                    <ul style="list-style: disc; padding-left: 20px; margin-top: 5px;">
+                        ${cliente.pedidos.map(p => `
+                            <li>
+                                Pedido #${p.id.substring(0, 8)} (${formatDate(p.data_solicitacao)}): 
+                                ${formatCurrency(p.valorPendente)} pendente (Total: ${formatCurrency(p.total_final)}, Pago: ${formatCurrency(p.totalPago)})
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `).join('');
+        }
+    }
+    
+    // Exportar Relatório PDF
+    document.getElementById('exportar-relatorio-pdf').addEventListener('click', async () => {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'pt', 'a4');
+        const element = document.getElementById('relatorio-tab'); 
+
+        doc.setFontSize(18);
+        doc.text("Relatório de Pedidos", 40, 40);
+
+        html2canvas(element, { 
+            scale: 2, 
+            useCORS: true,
+            allowTaint: true 
+        }).then(canvas => {
+            const imgData = canvas.toDataURL('image/png');
+            const imgWidth = 555; // Largura A4 - margens (595 - 40)
+            const imgHeight = canvas.height * imgWidth / canvas.width;
+            let heightLeft = imgHeight;
+            let position = 60; 
+
+            doc.addImage(imgData, 'PNG', 20, position, imgWidth, imgHeight);
+            heightLeft -= 800; // Altura da página - margem superior/inferior
+
+            while (heightLeft > 0) {
+                position = heightLeft * -1;
+                doc.addPage();
+                doc.addImage(imgData, 'PNG', 20, position, imgWidth, imgHeight);
+                heightLeft -= 800;
+            }
+            doc.save('relatorio_pedidos.pdf');
+        }).catch(error => {
+            console.error('Erro ao gerar PDF:', error);
+            alert('Ocorreu um erro ao gerar o PDF do relatório. Verifique o console.');
+        });
+    });
+
+
+    // =======================================================================
+    // LÓGICA DA ABA FINANCEIRO (NOVA)
+    // =======================================================================
+    
+    let pedidosFinanceiroCache = []; 
+
+    async function renderFinanceiro(searchTerm = '') {
+        showLoading(listaFinanceiro);
+
+        // 1. Buscar pedidos que NÃO estão totalmente pagos
+        let queryPedidos = supabaseClient
+            .from('pedidos')
+            .select('id, total_final, status_pagamento, servicos, clientes(nome)')
+            .not('status_pagamento', 'eq', 'Pago') // Não totalmente pago
+            .order('data_solicitacao', { ascending: false });
+        
+        if (currentUserRole !== 'admin' && currentUserCompanyId) {
+            queryPedidos = queryPedidos.eq('company_id', currentUserCompanyId);
+        }
+        
+        const { data: pedidos, error: errorPedidos } = await queryPedidos;
+        if (errorPedidos) {
+            showAlertError(errorPedidos, 'Erro ao carregar pedidos para o financeiro.');
+            listaFinanceiro.innerHTML = '<p>Erro ao carregar dados.</p>';
+            return;
+        }
+        
+        const pedidoIds = pedidos.map(p => p.id);
+        if (pedidoIds.length === 0) {
+            listaFinanceiro.innerHTML = '<p>Nenhum pedido pendente ou parcial de pagamento.</p>';
+            pedidosFinanceiroCache = [];
+            return;
+        }
+
+        // 2. Buscar pagamentos para estes pedidos
+        const { data: pagamentos, error: errorPagamentos } = await supabaseClient
+            .from('pagamentos_pedido')
+            .select('pedido_id, valor_pago, data_pagamento')
+            .in('pedido_id', pedidoIds)
+            .order('data_pagamento', { ascending: false });
+
+        if (errorPagamentos) {
+            showAlertError(errorPagamentos, 'Erro ao carregar pagamentos.');
+            return;
+        }
+
+        // 3. Processar e calcular o saldo pendente para cada pedido
+        const pagamentosPorPedido = pagamentos.reduce((acc, p) => {
+            acc[p.pedido_id] = (acc[p.pedido_id] || 0) + p.valor_pago;
+            return acc;
+        }, {});
+
+        const pedidosComPendencia = [];
+        for (const pedido of pedidos) {
+            const totalPago = pagamentosPorPedido[pedido.id] || 0;
+            const saldoPendente = pedido.total_final - totalPago;
+            
+            if (saldoPendente > 0.01) { // Só inclui se o saldo for maior que zero
+                pedidosComPendencia.push({
+                    ...pedido,
+                    totalPago: totalPago,
+                    saldoPendente: saldoPendente,
+                    historicoPagamentos: pagamentos.filter(p => p.pedido_id === pedido.id)
+                });
+            } else {
+                // Se o saldo for zero ou negativo, atualiza o status no DB para 'Pago'
+                if (pedido.status_pagamento.toLowerCase() !== 'pago') {
+                     await supabaseClient
+                        .from('pedidos')
+                        .update({ status_pagamento: 'Pago' })
+                        .eq('id', pedido.id);
+                }
+            }
+        }
+
+        pedidosFinanceiroCache = pedidosComPendencia;
+
+        // 4. Aplicar busca
+        const lowerSearchTerm = searchTerm.toLowerCase();
+        const filteredPedidos = pedidosComPendencia.filter(p => 
+            p.id.toLowerCase().includes(lowerSearchTerm) || 
+            (p.clientes && p.clientes.nome.toLowerCase().includes(lowerSearchTerm))
+        );
+
+        // 5. Renderizar
+        if (filteredPedidos.length === 0) {
+            listaFinanceiro.innerHTML = `<p>Nenhum pedido pendente encontrado${searchTerm ? ' com o termo "' + searchTerm + '".' : '.'}</p>`;
+        } else {
+            listaFinanceiro.innerHTML = filteredPedidos.map(renderFinanceiroCard).join('');
+        }
+    }
+    
+    function renderFinanceiroCard(pedido) {
+        const isParcial = pedido.totalPago > 0 && pedido.saldoPendente > 0.01;
+        const statusClass = isParcial ? 'status-parcial' : 'status-pendente';
+        const statusText = isParcial ? 'Pagamento Parcial' : 'Pendente';
+        
+        const historicoHtml = pedido.historicoPagamentos.map(p => 
+            `<li>${formatDate(p.data_pagamento)}: ${formatCurrency(p.valor_pago)}</li>`
+        ).join('');
+        
+        // Define o valor máximo de baixa para o input
+        const maxBaixa = pedido.saldoPendente.toFixed(2);
+        
+        return `
+            <div class="financeiro-card ${statusClass}" data-id="${pedido.id}">
+                <h4>Pedido #${pedido.id.substring(0, 8)} - ${pedido.clientes ? pedido.clientes.nome : 'Cliente Removido'}</h4>
+                <div class="financeiro-details">
+                    <p><strong>Valor Total:</strong> ${formatCurrency(pedido.total_final)}</p>
+                    <p><strong>Valor Pago:</strong> <span class="paid-value">${formatCurrency(pedido.totalPago)}</span></p>
+                    <p class="saldo-pendente-display"><strong>Saldo Pendente:</strong> <span style="color: red;">${formatCurrency(pedido.saldoPendente)}</span></p>
+                    <span class="status-label ${statusClass}">${statusText}</span>
+                </div>
+                
+                <p style="font-size: 0.9rem; margin: 5px 0 10px 0;"><strong>Histórico:</strong> ${historicoHtml || 'Nenhum pagamento registrado.'}</p>
+                
+                <form class="form-baixa-pagamento" data-id="${pedido.id}">
+                    <div class="form-group-inline">
+                        <label for="valor-baixa-${pedido.id}">Valor da Baixa (R$):</label>
+                        <input type="number" id="valor-baixa-${pedido.id}" step="0.01" min="0.01" 
+                               max="${maxBaixa}" required placeholder="Max: ${maxBaixa}">
+                    </div>
+                    <div class="form-group-inline">
+                        <label for="data-baixa-${pedido.id}">Data:</label>
+                        <input type="date" id="data-baixa-${pedido.id}" value="${new Date().toISOString().split('T')[0]}" required>
+                    </div>
+                    <button type="submit" class="btn-baixa">Dar Baixa</button>
+                </form>
+            </div>
+        `;
+    }
+
+    // Listener de Busca de Financeiro
+    financeiroSearchInput.addEventListener('input', (e) => {
+        renderFinanceiro(e.target.value);
+    });
+
+    // Listener para a Baixa de Pagamento
+    listaFinanceiro.addEventListener('submit', async (e) => {
+        if (e.target.classList.contains('form-baixa-pagamento')) {
+            e.preventDefault();
+            const form = e.target;
+            const pedidoId = form.dataset.id;
+            const valorBaixaInput = document.getElementById(`valor-baixa-${pedidoId}`);
+            const dataBaixaInput = document.getElementById(`data-baixa-${pedidoId}`);
+            
+            const valorBaixa = parseFloat(valorBaixaInput.value);
+            const dataBaixa = dataBaixaInput.value;
+            const dataBaixaUTC = dataBaixa ? new Date(dataBaixa + 'T12:00:00Z').toISOString() : new Date().toISOString();
+
+            if (valorBaixa <= 0 || isNaN(valorBaixa)) {
+                alert('Por favor, insira um valor de baixa válido.');
+                return;
+            }
+
+            const pedido = pedidosFinanceiroCache.find(p => p.id === pedidoId);
+            if (pedido && valorBaixa > pedido.saldoPendente + 0.01) {
+                alert(`O valor é maior que o saldo pendente (${formatCurrency(pedido.saldoPendente)}).`);
+                return;
+            }
+            
+            // 1. Inserir o novo pagamento
+            const { error: insertError } = await supabaseClient
+                .from('pagamentos_pedido')
+                .insert([{ 
+                    pedido_id: pedidoId, 
+                    valor_pago: valorBaixa, 
+                    data_pagamento: dataBaixaUTC,
+                    company_id: currentUserCompanyId 
+                }]);
+
+            if (insertError) {
+                showAlertError(insertError, 'Erro ao registrar baixa de pagamento.');
+                return;
+            }
+            
+            // 2. Determinar o novo status do pedido
+            let novoStatus = 'Parcial';
+            let novoSaldo = pedido.saldoPendente - valorBaixa;
+            
+            if (novoSaldo < 0.01) { 
+                novoStatus = 'Pago';
+            } else if (pedido.totalPago === 0 && valorBaixa < pedido.total_final) {
+                novoStatus = 'Parcial';
+            } else if (pedido.totalPago + valorBaixa === pedido.total_final) {
+                novoStatus = 'Pago';
+            } else if (pedido.totalPago === 0) {
+                novoStatus = 'Pendente'; // Caso raro, mas para garantir
+            }
+            
+            // 3. Atualizar status na tabela 'pedidos' se necessário
+            if (novoStatus !== pedido.status_pagamento) {
+                const { error: updateError } = await supabaseClient
+                    .from('pedidos')
+                    .update({ status_pagamento: novoStatus })
+                    .eq('id', pedidoId);
+
+                if (updateError) {
+                    console.error('Erro ao atualizar status do pedido:', updateError);
+                }
+            }
+
+            alert('Baixa de pagamento registrada com sucesso!');
+            // Recarrega a aba
+            renderFinanceiro(financeiroSearchInput.value); 
+        }
+    });
+
+    // =======================================================================
+    // LÓGICA DO COMPROVANTE MODAL
+    // =======================================================================
+    
+    const comprovanteModal = document.getElementById('comprovante-modal');
+    const comprovanteContainer = document.getElementById('comprovante-container');
+    const fecharModalBtn = document.getElementById('fechar-modal');
+    const exportComprovantePngBtn = document.getElementById('export-comprovante-png');
+    const exportComprovantePdfBtn = document.getElementById('export-comprovante-pdf'); 
+    let currentPedidoParaComprovante = null; 
+
+    async function renderComprovanteModal(pedidoId) {
+        const { data: pedido, error } = await supabaseClient
+            .from('pedidos')
+            .select('*, clientes(nome, email, telefone)')
+            .eq('id', pedidoId)
+            .single();
+
+        if (error || !pedido) {
+            showAlertError(error, 'Não foi possível carregar os detalhes do pedido para o comprovante.');
+            return;
+        }
+        
+        const { data: pagamentos, error: errorPagamentos } = await supabaseClient
+            .from('pagamentos_pedido')
+            .select('valor_pago, data_pagamento')
+            .eq('pedido_id', pedidoId)
+            .order('data_pagamento', { ascending: true });
+
+        currentPedidoParaComprovante = pedido; // Salva o pedido para exportação
+
+        const cliente = pedido.clientes;
+        const dataSolicitacao = formatDate(pedido.data_solicitacao);
+        const dataEntrega = formatDate(pedido.data_entrega);
+        
+        const totalPago = pagamentos ? pagamentos.reduce((sum, p) => sum + p.valor_pago, 0) : 0;
+        const saldoPendente = pedido.total_final - totalPago;
+
+        let servicosHtml = pedido.servicos.map(s => `
+            <li>
+                <span>${s.quantidade}x ${s.nome}</span>
+                <span>${s.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} cada</span>
+                <span>${(s.valor * s.quantidade).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+            </li>
+        `).join('');
+
+        let pagamentosHtml = pagamentos ? pagamentos.map(p => `
+            <li>
+                <span>${formatDate(p.data_pagamento)}</span>
+                <span>${p.valor_pago.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+            </li>
+        `).join('') : '<li>Nenhum pagamento registrado.</li>';
+
+
+        comprovanteContainer.innerHTML = `
+            <h3>Detalhes do Pedido #${pedido.id.substring(0, 8)}</h3>
+            <p><strong>Cliente:</strong> ${cliente ? cliente.nome : 'N/A'}</p>
+            <p><strong>Data da Solicitação:</strong> ${dataSolicitacao}</p>
+            <p><strong>Data da Entrega:</strong> ${dataEntrega}</p>
+            <hr>
+            <h4>Serviços:</h4>
+            <ul class="pedido-servicos-list">
+                ${servicosHtml}
+            </ul>
+            <hr>
+            <p><strong>Total Original:</strong> ${formatCurrency(pedido.total_original)}</p>
+            <p><strong>Desconto:</strong> ${formatCurrency(pedido.desconto)}</p>
+            <h3><strong>Total Final:</strong> ${formatCurrency(pedido.total_final)}</h3>
+            <hr>
+            <h4>Histórico de Pagamentos:</h4>
+            <ul class="pedido-servicos-list">
+                ${pagamentosHtml}
+            </ul>
+            <p style="margin-top: 10px;"><strong>Total Pago:</strong> ${formatCurrency(totalPago)}</p>
+            <p><strong>Saldo Pendente:</strong> <span style="color: ${saldoPendente > 0.01 ? 'red' : 'green'};">${formatCurrency(saldoPendente)}</span></p>
+            <hr>
+            <p><strong>Status Pagamento:</strong> ${pedido.status_pagamento}</p>
+            <p><strong>Status Entrega:</strong> ${pedido.status_entrega}</p>
+        `;
+        comprovanteModal.style.display = 'flex';
+    }
+
+    fecharModalBtn.addEventListener('click', () => {
+        comprovanteModal.style.display = 'none';
+        currentPedidoParaComprovante = null;
+    });
+
+    exportComprovantePngBtn.addEventListener('click', () => {
+        if (!currentPedidoParaComprovante) return;
+        html2canvas(comprovanteContainer, { scale: 2, useCORS: true, allowTaint: true }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `comprovante_pedido_${currentPedidoParaComprovante.id.substring(0, 8)}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }).catch(error => {
+            console.error('Erro ao exportar PNG:', error);
+            alert('Ocorreu um erro ao exportar o comprovante como PNG.');
+        });
+    });
+
+    exportComprovantePdfBtn.addEventListener('click', () => {
+        if (!currentPedidoParaComprovante) return;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'pt', 'a4');
+        
+        html2canvas(comprovanteContainer, { scale: 2, useCORS: true, allowTaint: true }).then(canvas => {
+            const imgData = canvas.toDataURL('image/png');
+            const imgWidth = 595; // A4 width in pts
+            const imgHeight = canvas.height * imgWidth / canvas.width;
+            
+            doc.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+            doc.save(`comprovante_pedido_${currentPedidoParaComprovante.id.substring(0, 8)}.pdf`);
+        }).catch(error => {
+            console.error('Erro ao exportar PDF:', error);
+            alert('Ocorreu um erro ao exportar o comprovante como PDF.');
+        });
+    });
+
+</script>
+
+</body>
+</html>
